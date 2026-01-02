@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pet Classifier - AI</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg: #f8faff;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --blue: #3b82f6;
+            --red: #ef4444;
+        }
+
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: var(--bg);
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .container { text-align: center; width: 100%; max-width: 600px; padding: 20px; }
+
+        .header-row { display: flex; align-items: center; justify-content: center; gap: 15px; margin-bottom: 10px; }
+        h1 { font-size: 38px; font-weight: 800; color: var(--text-main); margin: 0; }
+        .subtitle { color: var(--text-sub); margin-bottom: 30px; }
+
+        .upload-card {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            border: 2px dashed #e2e8f0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-card:hover { border-color: var(--blue); background: #fcfdfe; }
+
+        .upload-icon { width: 50px; height: 50px; color: #94a3b8; margin-bottom: 15px; }
+
+        #preview-img {
+            max-width: 100%;
+            max-height: 250px;
+            border-radius: 12px;
+            display: none;
+            margin: 0 auto 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .btn-classify {
+            background: var(--blue);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            display: none;
+            margin: 0 auto;
+        }
+
+        .btn-classify:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* Results Section */
+        #result-display {
+            display: none;
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .result-title { font-size: 24px; font-weight: 700; margin: 0; }
+        .result-detail { font-size: 16px; color: var(--text-sub); margin-top: 5px; }
+
+        .remove-link {
+            display: none;
+            margin-top: 15px;
+            color: var(--red);
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header-row">
+            <i data-lucide="dog" style="color: var(--blue)"></i>
+            <h1>Pet Classifier</h1>
+            <i data-lucide="cat" style="color: #22c55e"></i>
+        </div>
+        <p class="subtitle">Identify your pet with AI</p>
+
+        <div class="upload-card" id="drop-zone" onclick="document.getElementById('file-input').click()">
+            <input type="file" id="file-input" hidden accept="image/*">
+            
+            <div id="placeholder">
+                <i data-lucide="upload-cloud" class="upload-icon"></i>
+                <p style="font-weight: 600; color: #475569;">Drop image or click to browse</p>
+            </div>
+
+            <img src="" id="preview-img">
+            
+            <button class="btn-classify" id="classify-btn">Classify Now</button>
+
+            <div id="result-display">
+                <p class="result-title" id="result-text"></p>
+                <p class="result-detail" id="accuracy-text"></p>
+            </div>
+
+            <div class="remove-link" id="remove-btn">Upload different image</div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        const fileInput = document.getElementById('file-input');
+        const previewImg = document.getElementById('preview-img');
+        const placeholder = document.getElementById('placeholder');
+        const classifyBtn = document.getElementById('classify-btn');
+        const removeBtn = document.getElementById('remove-btn');
+        const resultDisplay = document.getElementById('result-display');
+        const resultText = document.getElementById('result-text');
+        const accuracyText = document.getElementById('accuracy-text');
+
+        fileInput.addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    previewImg.src = e.target.result;
+                    previewImg.style.display = 'block';
+                    classifyBtn.style.display = 'block';
+                    removeBtn.style.display = 'block';
+                    placeholder.style.display = 'none';
+                    resultDisplay.style.display = 'none';
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        classifyBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+
+            classifyBtn.innerText = "Analyzing...";
+            classifyBtn.disabled = true;
+
+            try {
+                const res = await fetch('/predict', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                resultDisplay.style.display = 'block';
+
+                if (data.label === "Unknown") {
+                    resultText.innerText = "Cannot Classify";
+                    resultText.style.color = "#ef4444"; // Red for non-pets
+                    accuracyText.innerText = data.message;
+                } else {
+                    resultText.innerText = "It's a " + data.label + "!";
+                    resultText.style.color = "#1e293b"; // Standard color
+                    accuracyText.innerText = "Confidence: " + data.probability;
+                }
+            } catch (err) {
+                alert("Server Connection Failed");
+            } finally {
+                classifyBtn.innerText = "Classify Now";
+                classifyBtn.disabled = false;
+            }
+        });
+
+        removeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.value = "";
+            previewImg.style.display = 'none';
+            classifyBtn.style.display = 'none';
+            removeBtn.style.display = 'none';
+            resultDisplay.style.display = 'none';
+            placeholder.style.display = 'block';
+        });
+    </script>
+</body>
+</html>
